@@ -38,26 +38,22 @@
       height: 100dvh;
       z-index: 1;
     }
-    .safe-top {
-      top: max(0.5rem, env(safe-area-inset-top));
-    }
-    .safe-bottom {
-      bottom: max(0.5rem, env(safe-area-inset-bottom));
-    }
+    .safe-top { top: max(0.5rem, env(safe-area-inset-top)); }
+    .safe-bottom { bottom: max(0.5rem, env(safe-area-inset-bottom)); }
     #mini-map-wrapper {
       transition: width 0.22s ease, height 0.22s ease;
-      width: 176px;
-      height: 168px;
+      width: 190px;
+      height: 185px;
     }
     @media (min-width: 640px) {
       #mini-map-wrapper {
-        width: 260px;
-        height: 230px;
+        width: 280px;
+        height: 250px;
       }
     }
     #mini-map-wrapper.expanded {
-      width: min(94vw, 520px);
-      height: min(56dvh, 420px);
+      width: min(94vw, 540px);
+      height: min(58dvh, 440px);
     }
     .sepia-tiles .leaflet-tile-pane {
       filter: sepia(0.85) contrast(1.15) brightness(0.92);
@@ -81,23 +77,22 @@
 
   <!-- Top HUD Navbar -->
   <header id="hud-top" class="fixed safe-top left-2 right-2 sm:left-3 sm:right-3 z-20 hidden">
-    <div class="navbar bg-base-100/85 backdrop-blur-md rounded-2xl shadow-xl border border-base-300/60 px-2.5 sm:px-4 min-h-12 gap-1.5">
+    <div class="navbar bg-base-100/95 backdrop-blur-md rounded-2xl shadow-xl border border-base-300 px-2.5 sm:px-4 min-h-12 gap-1.5">
       <div class="navbar-start gap-1.5 min-w-0">
         <span class="text-sm sm:text-lg font-black tracking-tight shrink-0">
           STREET<span class="text-info">SEEK</span>
         </span>
-        <span id="hud-role-badge" class="badge badge-info badge-xs sm:badge-sm font-semibold truncate">SOLO</span>
-        <span id="hud-phase-badge" class="badge badge-outline badge-xs sm:badge-sm hidden md:inline-flex">HUNTING</span>
+        <span id="hud-role-badge" class="badge badge-info badge-xs sm:badge-sm font-semibold truncate">AGENT</span>
       </div>
 
       <div class="navbar-center gap-1.5 sm:gap-3">
-        <div class="flex items-center gap-1.5 bg-base-200/90 px-2.5 py-1 rounded-xl border border-base-300">
+        <div class="flex items-center gap-1.5 bg-base-200 px-2.5 py-1 rounded-xl border border-base-300">
           <span class="text-[10px] uppercase opacity-70 hidden sm:inline">Time</span>
           <span id="hud-timer" class="font-mono text-sm sm:text-lg font-bold text-warning">04:30</span>
         </div>
-        <div id="hud-distance-box" class="hidden sm:flex items-center gap-1.5 bg-base-200/90 px-2.5 py-1 rounded-xl border border-base-300">
-          <span class="text-[10px] uppercase opacity-70">Ping</span>
-          <span id="hud-distance" class="font-mono text-xs sm:text-sm font-bold text-accent">—</span>
+        <div id="hud-distance-box" class="flex items-center gap-1.5 bg-base-200 px-2.5 py-1 rounded-xl border border-base-300">
+          <span class="text-[10px] uppercase opacity-70">Target</span>
+          <span id="hud-distance" class="font-mono text-xs sm:text-sm font-bold text-accent">HIDDEN</span>
         </div>
       </div>
 
@@ -105,30 +100,28 @@
         <button id="btn-copy-room" onclick="copyRoomCode()" class="btn btn-xs btn-ghost border border-base-300 hidden px-2" title="Copy Room Code">
           <span id="hud-room-code" class="font-mono text-info font-bold">------</span>
         </button>
-        <button onclick="toggleHudVisibility()" id="btn-hide-hud" class="btn btn-xs btn-ghost px-2" title="Toggle HUD">
-          Eye
-        </button>
+        <button onclick="toggleHudVisibility()" id="btn-hide-hud" class="btn btn-xs btn-ghost px-2">Eye</button>
         <button onclick="resetToLobby()" class="btn btn-xs btn-ghost text-error px-2">Exit</button>
       </div>
     </div>
 
-    <!-- Live Intel / Clue Toast Banner -->
+    <!-- Mission Brief / Intel Banner -->
     <div id="intel-banner" class="mt-1.5 mx-auto max-w-xl transition-opacity">
-      <div class="alert bg-base-100/90 backdrop-blur-md border border-info/40 shadow-lg py-1.5 px-3 text-xs sm:text-sm">
-        <span class="badge badge-info badge-xs shrink-0">INTEL</span>
-        <span id="intel-text" class="font-medium leading-snug">Explore the streets, read signs, and locate the hideout.</span>
+      <div class="alert bg-base-100/95 backdrop-blur-md border border-info/50 shadow-lg py-1.5 px-3 text-xs sm:text-sm">
+        <span id="intel-tag" class="badge badge-info badge-xs shrink-0 font-bold">MISSION</span>
+        <span id="intel-text" class="font-medium leading-snug">Fugitive is hiding inside the zone. Tap blue dots on the map to move, or use Radar/Cone to triangulate them.</span>
       </div>
     </div>
   </header>
 
   <!-- Bottom-Left Tactical Controls -->
-  <div id="hud-controls" class="fixed safe-bottom left-2 sm:left-4 z-20 hidden flex-col gap-2 max-w-[calc(100vw-12.5rem)] sm:max-w-sm transition-opacity">
+  <div id="hud-controls" class="fixed safe-bottom left-2 sm:left-4 z-20 hidden flex-col gap-1.5 max-w-[calc(100vw-13rem)] sm:max-w-sm transition-opacity">
     <!-- Hider Controls -->
     <div id="controls-hider" class="hidden flex-wrap gap-1.5">
-      <button id="btn-lock-hideout" onclick="lockHideout()" class="btn btn-success btn-sm sm:btn-md min-h-11 shadow-lg">
+      <button id="btn-lock-hideout" onclick="lockHideout()" class="btn btn-success btn-sm min-h-11 shadow-lg">
         Lock Hideout
       </button>
-      <button id="btn-decoy-ping" onclick="sendDecoyPing()" class="btn btn-warning btn-outline btn-sm bg-base-100/85 backdrop-blur min-h-11 shadow-lg" disabled>
+      <button id="btn-decoy-ping" onclick="sendDecoyPing()" class="btn btn-warning btn-outline btn-sm bg-base-100/90 min-h-11 shadow-lg" disabled>
         Decoy (1)
       </button>
     </div>
@@ -141,15 +134,18 @@
       <button onclick="useBearingCone()" class="btn btn-secondary btn-xs sm:btn-sm min-h-10 shadow-lg">
         Cone <span class="badge badge-neutral badge-xs">-40s</span>
       </button>
-      <button id="btn-pin-guess" onclick="confirmPinGuess()" class="btn btn-accent btn-xs sm:btn-sm min-h-10 shadow-lg" disabled>
-        Guess Pin
+      <button id="btn-map-mode" onclick="toggleMapTapMode()" class="btn btn-outline btn-warning bg-base-100/90 btn-xs sm:btn-sm min-h-10 shadow-lg">
+        Tap Map: Move
+      </button>
+      <button id="btn-pin-guess" onclick="confirmPinGuess()" class="btn btn-accent btn-xs sm:btn-sm min-h-10 shadow-lg hidden">
+        Capture Target
       </button>
     </div>
   </div>
 
   <!-- Bottom-Right Expandable 2D Minimap -->
-  <div id="mini-map-wrapper" class="fixed safe-bottom right-2 sm:right-4 z-20 hidden card bg-base-100/90 backdrop-blur shadow-2xl border border-base-300 overflow-hidden transition-opacity">
-    <div class="flex items-center justify-between gap-1 px-2 py-1 bg-base-200/90 border-b border-base-300 text-[11px]">
+  <div id="mini-map-wrapper" class="fixed safe-bottom right-2 sm:right-4 z-20 hidden card bg-base-100/95 backdrop-blur shadow-2xl border border-base-300 overflow-hidden transition-opacity">
+    <div class="flex items-center justify-between gap-1 px-2 py-1 bg-base-200 border-b border-base-300 text-[11px]">
       <button onclick="toggleSepia()" id="btn-sepia" class="btn btn-ghost btn-xs h-6 min-h-0 px-1.5 text-warning">
         Vintage
       </button>
@@ -178,9 +174,9 @@
           <h1 class="text-xl sm:text-2xl font-black tracking-tight">
             STREET<span class="text-info">SEEK</span>
           </h1>
-          <p class="text-xs opacity-70">Read real street signs. Outsmart your friends. 1–3 players.</p>
+          <p class="text-xs opacity-70">Track down a hidden fugitive using real street signs &amp; radar triangulation.</p>
         </div>
-        <div class="badge badge-outline badge-info badge-sm">Free Mapillary 360°</div>
+        <div class="badge badge-outline badge-info badge-sm">1–3 Players</div>
       </div>
 
       <!-- Mapillary Token Input -->
@@ -199,7 +195,7 @@
 
       <!-- Mode Tabs -->
       <div role="tablist" class="tabs tabs-boxed mt-3 bg-base-200">
-        <button role="tab" id="tab-solo" onclick="switchTab('solo')" class="tab tab-active font-semibold text-xs sm:text-sm">Solo (1P)</button>
+        <button role="tab" id="tab-solo" onclick="switchTab('solo')" class="tab tab-active font-semibold text-xs sm:text-sm">Solo Manhunt (1P)</button>
         <button role="tab" id="tab-host" onclick="switchTab('host')" class="tab font-semibold text-xs sm:text-sm">Host (2–3P)</button>
         <button role="tab" id="tab-join" onclick="switchTab('join')" class="tab font-semibold text-xs sm:text-sm">Join</button>
       </div>
@@ -208,7 +204,7 @@
       <div id="panel-zone-picker" class="mt-3">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span class="text-xs font-semibold opacity-80">
-            Tap the map to set the ~2.5 km play zone:
+            Tap the map to set the ~2.5 km search perimeter:
           </span>
           <button onclick="pickRandomCity()" class="btn btn-xs btn-outline btn-info min-h-9">
             Random City
@@ -234,8 +230,8 @@
           <div class="form-control">
             <label class="label py-0"><span class="label-text text-xs">Your Role</span></label>
             <select id="select-host-role" class="select select-bordered select-sm min-h-10">
-              <option value="hider">Hider</option>
-              <option value="seeker">Seeker</option>
+              <option value="hider">Fugitive (Hide)</option>
+              <option value="seeker">Agent (Seek)</option>
             </select>
           </div>
           <div>
@@ -264,7 +260,7 @@
       <!-- Start Action -->
       <div class="modal-action mt-4">
         <button id="btn-start-game" onclick="startMatch()" class="btn btn-info w-full font-bold min-h-12">
-          Launch Solo Hunt
+          Start Solo Manhunt
         </button>
       </div>
     </div>
@@ -273,8 +269,8 @@
   <!-- END OF ROUND MODAL -->
   <dialog id="result-modal" class="modal bg-base-300/80 backdrop-blur-sm">
     <div class="modal-box bg-base-100 border border-base-300 text-center w-[92vw] max-w-md">
-      <h2 id="result-title" class="text-2xl font-black text-info">Target Located!</h2>
-      <p id="result-subtitle" class="text-sm opacity-80 mt-1">Final distance from the hideout:</p>
+      <h2 id="result-title" class="text-2xl font-black text-info">Fugitive Captured!</h2>
+      <p id="result-subtitle" class="text-sm opacity-80 mt-1">Distance from the fugitive's hideout:</p>
       <div class="my-4 bg-base-200 rounded-2xl p-4 border border-base-300">
         <div id="result-distance" class="text-3xl font-mono font-black text-accent">42 m</div>
         <div id="result-details" class="text-xs opacity-70 mt-1">Time remaining: 01:48</div>
@@ -313,12 +309,14 @@
       lobbyMap: null,
       lobbyCircle: null,
       playerMarker: null,
+      viewConeLayer: null,
       guessMarker: null,
       hideoutMarker: null,
       clueLayers: [],
       currentPos: null,
       guessPos: null,
       hideoutPos: null,
+      mapTapMode: "move", // "move" | "guess"
       timeLeft: 270,
       timerInterval: null,
       lastPingDist: null,
@@ -349,7 +347,7 @@
       state.lobbyCircle = L.circle([state.zoneCenter.lat, state.zoneCenter.lng], {
         radius: 1300, color: "#38bdf8", fillColor: "#38bdf8", fillOpacity: 0.18
       }).addTo(state.lobbyMap);
-      state.lobbyMap.on("click", (e) => setZoneCenter(e.latlng.lat, e.latlng.lng, "Custom Pin"));
+      state.lobbyMap.on("click", (e) => setZoneCenter(e.latlng.lat, e.latlng.lng, "Custom Perimeter"));
     }
 
     function setZoneCenter(lat, lng, label) {
@@ -357,7 +355,6 @@
       state.lobbyCircle.setLatLng([lat, lng]);
       state.lobbyMap.panTo([lat, lng]);
       document.getElementById("zone-coords-label").textContent = `${label} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-      document.getElementById("zone-status-label").textContent = "Ready";
     }
 
     function pickRandomCity() {
@@ -375,7 +372,7 @@
 
       const startBtn = document.getElementById("btn-start-game");
       if (mode === "solo") {
-        startBtn.textContent = "Launch Solo Hunt";
+        startBtn.textContent = "Start Solo Manhunt";
         startBtn.disabled = false;
       } else if (mode === "host") {
         startBtn.textContent = "Start Multiplayer Match";
@@ -461,7 +458,7 @@
       } else if (msg.type === "CONE_REPLY") {
         applyConeResult(msg.bearing, msg.seekerPos);
       } else if (msg.type === "DECOY_PING" && state.role === "seeker") {
-        showIntel("DECOY PING: Suspicious signal on your map.");
+        showIntel("DECOY SIGNAL: False ping detected inside the perimeter!", "DECOY");
         drawRadarRing(msg.pos, 320, "#f59e0b");
       } else if (msg.type === "SUBMIT_GUESS" && state.hideoutPos) {
         const payload = { type: "GAME_OVER", dist: Math.round(haversineMeters(msg.guessPos, state.hideoutPos)), hideoutPos: state.hideoutPos, guessPos: msg.guessPos };
@@ -475,7 +472,7 @@
     // Mapillary
     async function fetchPanoramasInZone(lat, lng, radiusDeg, token) {
       const bbox = `${(lng - radiusDeg).toFixed(5)},${(lat - radiusDeg).toFixed(5)},${(lng + radiusDeg).toFixed(5)},${(lat + radiusDeg).toFixed(5)}`;
-      const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,geometry,is_pano&bbox=${bbox}&is_pano=true&limit=150`;
+      const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,geometry,is_pano&bbox=${bbox}&is_pano=true&limit=200`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Mapillary error (${res.status}). Verify your token.`);
       const data = await res.json();
@@ -487,19 +484,19 @@
       if (!state.token || !state.token.startsWith("MLY|")) return showLobbyError("Paste a Mapillary Client Token starting with MLY|");
       const btn = document.getElementById("btn-start-game");
       btn.disabled = true;
-      btn.textContent = "Scanning 360° coverage...";
+      btn.textContent = "Scanning 360° street grid...";
       try {
         const panos = await fetchPanoramasInZone(state.zoneCenter.lat, state.zoneCenter.lng, state.zoneRadiusDeg, state.token);
         if (panos.length < 15) {
           btn.disabled = false;
-          btn.textContent = state.mode === "solo" ? "Launch Solo Hunt" : "Start Multiplayer Match";
-          return showLobbyError(`Only ${panos.length} 360° panoramas here. Tap a denser street or Random City.`);
+          btn.textContent = state.mode === "solo" ? "Start Solo Manhunt" : "Start Multiplayer Match";
+          return showLobbyError(`Only ${panos.length} 360° spots found here. Tap a denser street or Random City.`);
         }
         state.panoPool = panos;
         if (state.mode === "solo") {
           state.role = "seeker";
           const target = panos[Math.floor(Math.random() * panos.length)];
-          const far = panos.filter((p) => haversineMeters(p, target) > 350);
+          const far = panos.filter((p) => haversineMeters(p, target) > 450);
           const spawn = (far.length ? far : panos)[Math.floor(Math.random() * (far.length || panos.length))];
           state.hideoutPos = target;
           launchGameUI(spawn, "seeking");
@@ -523,7 +520,7 @@
         }
       } catch (err) {
         btn.disabled = false;
-        btn.textContent = state.mode === "solo" ? "Launch Solo Hunt" : "Start Multiplayer Match";
+        btn.textContent = state.mode === "solo" ? "Start Solo Manhunt" : "Start Multiplayer Match";
         showLobbyError(err.message);
       }
     }
@@ -539,14 +536,15 @@
       state.guessPos = null;
       state.decoyUsed = false;
       state.lastPingDist = null;
-      document.getElementById("hud-distance").textContent = "—";
+      state.mapTapMode = "move";
+      document.getElementById("hud-distance").textContent = "HIDDEN";
 
       if (state.roomCode) {
         document.getElementById("btn-copy-room").classList.remove("hidden");
         document.getElementById("hud-room-code").textContent = state.roomCode;
       }
       const roleBadge = document.getElementById("hud-role-badge");
-      roleBadge.textContent = state.mode === "solo" ? "SOLO" : state.role.toUpperCase();
+      roleBadge.textContent = state.role === "hider" ? "FUGITIVE" : "AGENT";
       roleBadge.className = `badge badge-xs sm:badge-sm font-semibold ${state.role === "hider" ? "badge-success" : "badge-info"}`;
 
       initMapillaryViewer(spawnPano.id);
@@ -557,15 +555,49 @@
     function initMapillaryViewer(imageId) {
       document.getElementById("mly-viewer").innerHTML = "";
       state.viewer = new mapillary.Viewer({ accessToken: state.token, container: "mly-viewer", imageId });
+
       state.viewer.on("image", (event) => {
         const img = event.image;
         if (!img || !img.lngLat) return;
         state.currentPos = { id: img.id, lat: img.lngLat.lat, lng: img.lngLat.lng };
-        if (state.playerMarker) state.playerMarker.setLatLng([state.currentPos.lat, state.currentPos.lng]);
+        updatePlayerMapIndicator();
+
         if (state.phase === "seeking" && state.role === "seeker" && state.hideoutPos) {
-          if (haversineMeters(state.currentPos, state.hideoutPos) <= 25) submitFinalGuess(state.currentPos);
+          if (haversineMeters(state.currentPos, state.hideoutPos) <= 30) {
+            submitFinalGuess(state.currentPos);
+          }
         }
       });
+
+      state.viewer.on("bearing", () => {
+        updatePlayerMapIndicator();
+      });
+    }
+
+    async function updatePlayerMapIndicator() {
+      if (!state.miniMap || !state.currentPos) return;
+      if (state.playerMarker) state.playerMarker.setLatLng([state.currentPos.lat, state.currentPos.lng]);
+
+      try {
+        const bearing = await state.viewer.getBearing();
+        const pts = buildViewConePolygon(state.currentPos.lat, state.currentPos.lng, bearing, 110, 55);
+        if (!state.viewConeLayer) {
+          state.viewConeLayer = L.polygon(pts, { color: "#38bdf8", weight: 1, fillColor: "#38bdf8", fillOpacity: 0.32, interactive: false }).addTo(state.miniMap);
+        } else {
+          state.viewConeLayer.setLatLngs(pts);
+        }
+      } catch (_) {}
+    }
+
+    function buildViewConePolygon(lat, lng, bearingDeg, lengthMeters, spreadDeg) {
+      const pts = [[lat, lng]];
+      for (let a = bearingDeg - spreadDeg / 2; a <= bearingDeg + spreadDeg / 2; a += 10) {
+        const rad = (a * Math.PI) / 180;
+        const dLat = (lengthMeters / 111320) * Math.cos(rad);
+        const dLng = (lengthMeters / (111320 * Math.cos((lat * Math.PI) / 180))) * Math.sin(rad);
+        pts.push([lat + dLat, lng + dLng]);
+      }
+      return pts;
     }
 
     function initMiniMap(spawnPano) {
@@ -573,30 +605,105 @@
       state.clueLayers = [];
       state.guessMarker = null;
       state.hideoutMarker = null;
+      state.viewConeLayer = null;
 
-      state.miniMap = L.map("mini-map", { zoomControl: false, tap: true }).setView([spawnPano.lat, spawnPano.lng], 14);
+      state.miniMap = L.map("mini-map", { zoomControl: false, tap: true }).setView([spawnPano.lat, spawnPano.lng], 15);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OSM" }).addTo(state.miniMap);
-      L.circle([state.zoneCenter.lat, state.zoneCenter.lng], { radius: 1450, color: "#38bdf8", weight: 1.5, fillOpacity: 0.04, dashArray: "5,5" }).addTo(state.miniMap);
-      state.playerMarker = L.circleMarker([spawnPano.lat, spawnPano.lng], { radius: 7, color: "#fff", weight: 2, fillColor: "#38bdf8", fillOpacity: 1 }).addTo(state.miniMap);
+
+      // Perimeter ring
+      L.circle([state.zoneCenter.lat, state.zoneCenter.lng], {
+        radius: 1450, color: "#38bdf8", weight: 1.5, fillOpacity: 0.03, dashArray: "5,5", interactive: false
+      }).addTo(state.miniMap);
+
+      // Plot walkable 360° street nodes so players never get stuck in dead ends
+      state.panoPool.forEach((p) => {
+        const dot = L.circleMarker([p.lat, p.lng], {
+          radius: 4, color: "#0284c7", weight: 1, fillColor: "#38bdf8", fillOpacity: 0.55
+        }).addTo(state.miniMap);
+        dot.on("click", (e) => {
+          L.DomEvent.stopPropagation(e);
+          if (state.role === "seeker" && state.phase === "seeking" && state.mapTapMode === "guess") {
+            placeGuessPin(p.lat, p.lng);
+          } else {
+            state.viewer.moveTo(p.id);
+            state.miniMap.panTo([p.lat, p.lng]);
+          }
+        });
+      });
+
+      // Player marker
+      state.playerMarker = L.circleMarker([spawnPano.lat, spawnPano.lng], {
+        radius: 7, color: "#fff", weight: 2, fillColor: "#38bdf8", fillOpacity: 1, interactive: false
+      }).addTo(state.miniMap);
 
       state.miniMap.on("click", (e) => {
-        if (state.role !== "seeker" || state.phase !== "seeking") return;
-        state.guessPos = { lat: e.latlng.lat, lng: e.latlng.lng };
-        if (!state.guessMarker) state.guessMarker = L.marker([e.latlng.lat, e.latlng.lng]).addTo(state.miniMap);
-        else state.guessMarker.setLatLng([e.latlng.lat, e.latlng.lng]);
-        document.getElementById("btn-pin-guess").disabled = false;
+        if (state.role === "seeker" && state.phase === "seeking" && state.mapTapMode === "guess") {
+          placeGuessPin(e.latlng.lat, e.latlng.lng);
+        } else {
+          jumpToNearestPano(e.latlng.lat, e.latlng.lng);
+        }
       });
+    }
+
+    function jumpToNearestPano(lat, lng) {
+      if (!state.panoPool.length || !state.viewer) return;
+      let nearest = null;
+      let bestDist = Infinity;
+      for (const p of state.panoPool) {
+        const d = haversineMeters({ lat, lng }, p);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = p;
+        }
+      }
+      if (nearest && bestDist <= 300) {
+        state.viewer.moveTo(nearest.id);
+        state.miniMap.panTo([nearest.lat, nearest.lng]);
+      } else {
+        showIntel("No 360° street coverage within 300m of that tap. Tap a blue dot.", "MOVE");
+      }
+    }
+
+    function toggleMapTapMode() {
+      state.mapTapMode = state.mapTapMode === "move" ? "guess" : "move";
+      const btn = document.getElementById("btn-map-mode");
+      const captureBtn = document.getElementById("btn-pin-guess");
+      if (state.mapTapMode === "guess") {
+        btn.textContent = "Tap Map: Guess";
+        btn.classList.remove("btn-outline");
+        captureBtn.classList.remove("hidden");
+        showIntel("Tap the fugitive's suspected hideout on the map, then tap Capture Target.", "TARGET");
+      } else {
+        btn.textContent = "Tap Map: Move";
+        btn.classList.add("btn-outline");
+        captureBtn.classList.add("hidden");
+        showIntel("Tap any blue dot on the map to walk streets, or use Radar/Cone.", "MOVE");
+      }
+    }
+
+    function placeGuessPin(lat, lng) {
+      state.guessPos = { lat, lng };
+      if (!state.guessMarker) {
+        state.guessMarker = L.marker([lat, lng]).addTo(state.miniMap);
+      } else {
+        state.guessMarker.setLatLng([lat, lng]);
+      }
+      document.getElementById("btn-pin-guess").disabled = false;
     }
 
     function beginHidePhase() {
       state.phase = "hiding";
-      document.getElementById("hud-phase-badge").textContent = "HIDING";
       document.getElementById("controls-hider").classList.toggle("hidden", state.role !== "hider");
       document.getElementById("controls-hider").classList.toggle("flex", state.role === "hider");
       document.getElementById("controls-seeker").classList.add("hidden");
       document.getElementById("btn-lock-hideout").disabled = false;
       document.getElementById("btn-decoy-ping").disabled = true;
-      showIntel(state.role === "hider" ? "Pick a spot and tap Lock Hideout." : "Waiting for Hider to lock spot...");
+      showIntel(
+        state.role === "hider"
+          ? "Tap blue street dots to find a sneaky corner, then tap Lock Hideout."
+          : "Fugitive is hiding somewhere in the perimeter. Stand by...",
+        "PHASE 1"
+      );
       startCountdown(45, () => state.phase === "hiding" && state.role === "hider" && lockHideout());
     }
 
@@ -612,15 +719,14 @@
 
     function beginSeekPhase() {
       state.phase = "seeking";
-      document.getElementById("hud-phase-badge").textContent = "SEEKING";
       if (state.role === "seeker") {
         document.getElementById("controls-seeker").classList.remove("hidden");
         document.getElementById("controls-seeker").classList.add("flex");
         document.getElementById("controls-hider").classList.add("hidden");
-        showIntel("Read street signs, use Radar/Cone hints, or tap the map to guess.");
+        showIntel("A fugitive is hiding in the blue zone! Walk streets via blue dots & triangulate with Radar/Cone.", "MANHUNT");
       } else {
         document.getElementById("btn-decoy-ping").disabled = state.decoyUsed;
-        showIntel("Stay hidden! Fire your Decoy Ping once to mislead the Seeker.");
+        showIntel("You're hidden! Use your 1 Decoy Ping to throw the Agent off your trail.", "HIDDEN");
       }
       startCountdown(270, () => {
         if (state.phase === "seeking") {
@@ -637,9 +743,7 @@
     function useRadarPing() {
       if (state.role !== "seeker" || state.phase !== "seeking") return;
       penalizeTime(25);
-      if (state.mode === "solo") {
-        applyRadarResult(Math.round(haversineMeters(state.currentPos, state.hideoutPos)), state.currentPos);
-      } else if (state.mode === "host") {
+      if (state.mode !== "join") {
         applyRadarResult(Math.round(haversineMeters(state.currentPos, state.hideoutPos)), state.currentPos);
       } else {
         sendToHost({ type: "REQUEST_RADAR", seekerPos: state.currentPos });
@@ -647,10 +751,10 @@
     }
 
     function applyRadarResult(dist, seekerPos) {
-      const trend = state.lastPingDist === null ? "" : dist < state.lastPingDist ? " (WARMER)" : " (COLDER)";
+      const trend = state.lastPingDist === null ? "" : dist < state.lastPingDist ? " — WARMER" : " — COLDER";
       state.lastPingDist = dist;
       document.getElementById("hud-distance").textContent = `${dist} m`;
-      showIntel(`Radar: ${dist} m away${trend}.`);
+      showIntel(`Fugitive signal detected ${dist} m from your position${trend}.`, "RADAR");
       drawRadarRing(seekerPos, dist, "#38bdf8");
     }
 
@@ -665,12 +769,12 @@
     }
 
     function applyConeResult(bearing, seekerPos) {
-      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      const dirs = ["North", "Northeast", "East", "Southeast", "South", "Southwest", "West", "Northwest"];
       const label = dirs[Math.round(bearing / 45) % 8];
-      showIntel(`Compass Cone: Hideout is roughly ${label} of your position.`);
+      showIntel(`Signal direction: Fugitive is ${label} of your current street.`, "SIGNAL");
       const rad = (bearing * Math.PI) / 180;
-      const endLat = seekerPos.lat + (1200 / 111320) * Math.cos(rad);
-      const endLng = seekerPos.lng + (1200 / (111320 * Math.cos((seekerPos.lat * Math.PI) / 180))) * Math.sin(rad);
+      const endLat = seekerPos.lat + (1300 / 111320) * Math.cos(rad);
+      const endLng = seekerPos.lng + (1300 / (111320 * Math.cos((seekerPos.lat * Math.PI) / 180))) * Math.sin(rad);
       const line = L.polyline([[seekerPos.lat, seekerPos.lng], [endLat, endLng]], { color: "#c084fc", weight: 3, dashArray: "6,6" }).addTo(state.miniMap);
       state.clueLayers.push(line);
     }
@@ -681,11 +785,10 @@
       document.getElementById("btn-decoy-ping").disabled = true;
       document.getElementById("btn-decoy-ping").textContent = "Decoy (0)";
       const angle = Math.random() * Math.PI * 2;
-      const offset = 0.004;
-      const decoyPos = { lat: state.zoneCenter.lat + Math.sin(angle) * offset, lng: state.zoneCenter.lng + Math.cos(angle) * offset };
+      const decoyPos = { lat: state.zoneCenter.lat + Math.sin(angle) * 0.004, lng: state.zoneCenter.lng + Math.cos(angle) * 0.004 };
       if (state.mode === "host") broadcast({ type: "DECOY_PING", pos: decoyPos });
       else sendToHost({ type: "DECOY_PING", pos: decoyPos });
-      showIntel("Decoy Ping sent to the Seeker.");
+      showIntel("False signal broadcast to the Agent.", "DECOY");
     }
 
     function confirmPinGuess() {
@@ -711,10 +814,11 @@
       if (payload.hideoutPos && state.miniMap) {
         state.hideoutMarker = L.circleMarker([payload.hideoutPos.lat, payload.hideoutPos.lng], {
           radius: 9, color: "#fff", weight: 2, fillColor: "#22c55e", fillOpacity: 1
-        }).addTo(state.miniMap).bindTooltip("Hideout");
+        }).addTo(state.miniMap).bindTooltip("Fugitive Hideout");
         state.miniMap.setView([payload.hideoutPos.lat, payload.hideoutPos.lng], 15);
       }
-      document.getElementById("result-title").textContent = payload.dist <= 100 ? "Direct Hit!" : payload.dist <= 400 ? "Close Call!" : "Round Complete";
+      document.getElementById("result-title").textContent =
+        payload.dist <= 35 ? "Fugitive Apprehended!" : payload.dist <= 150 ? "Close Pursuit!" : "Fugitive Escaped";
       document.getElementById("result-distance").textContent = `${payload.dist} m`;
       document.getElementById("result-details").textContent = `Time remaining: ${formatTime(state.timeLeft)}`;
       document.getElementById("result-modal").classList.add("modal-open");
@@ -748,7 +852,7 @@
     }
 
     function drawRadarRing(center, radius, color) {
-      const circle = L.circle([center.lat, center.lng], { radius: Math.max(40, Math.min(radius, 1800)), color, weight: 2, fillOpacity: 0.08, dashArray: "4,4" }).addTo(state.miniMap);
+      const circle = L.circle([center.lat, center.lng], { radius: Math.max(35, Math.min(radius, 1800)), color, weight: 2, fillOpacity: 0.08, dashArray: "4,4", interactive: false }).addTo(state.miniMap);
       state.clueLayers.push(circle);
     }
 
@@ -792,11 +896,14 @@
       document.getElementById("btn-hide-hud").textContent = state.hudHidden ? "Show" : "Eye";
     }
 
-    function showIntel(msg) { document.getElementById("intel-text").textContent = msg; }
+    function showIntel(msg, tag = "INTEL") {
+      document.getElementById("intel-tag").textContent = tag;
+      document.getElementById("intel-text").textContent = msg;
+    }
     function showLobbyError(msg) { document.getElementById("lobby-alert-text").textContent = msg; document.getElementById("lobby-alert").classList.remove("hidden"); }
     function hideLobbyError() { document.getElementById("lobby-alert").classList.add("hidden"); }
     function closeResultModal() { document.getElementById("result-modal").classList.remove("modal-open"); }
-    function copyRoomCode() { navigator.clipboard?.writeText(state.roomCode); showIntel(`Copied room code ${state.roomCode}`); }
+    function copyRoomCode() { navigator.clipboard?.writeText(state.roomCode); showIntel(`Copied room code ${state.roomCode}`, "ROOM"); }
     function copyLobbyCode() { navigator.clipboard?.writeText(state.roomCode); }
     function resetToLobby() { clearInterval(state.timerInterval); location.reload(); }
   </script>
