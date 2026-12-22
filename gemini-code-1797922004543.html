@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="night">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>StreetSeek — Street View Hide &amp; Seek</title>
+
+  <!-- daisyUI 5 + Tailwind CSS v4 CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5.8.3/daisyui.css" rel="stylesheet" type="text/css" />
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5.8.3/themes.css" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <!-- MapillaryJS 4.1.2 CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/mapillary-js@4.1.2/dist/mapillary.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/mapillary-js@4.1.2/dist/mapillary.min.js"></script>
+
+  <!-- Leaflet 1.9.4 CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- PeerJS 1.5.5 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #0b1120;
+      touch-action: manipulation;
+    }
+    #mly-viewer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+    .safe-top {
+      top: max(0.5rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    #mini-map-wrapper {
+      transition: width 0.22s ease, height 0.22s ease;
+      width: 176px;
+      height: 168px;
+    }
+    @media (min-width: 640px) {
+      #mini-map-wrapper {
+        width: 260px;
+        height: 230px;
+      }
+    }
+    #mini-map-wrapper.expanded {
+      width: min(94vw, 520px);
+      height: min(56dvh, 420px);
+    }
+    .sepia-tiles .leaflet-tile-pane {
+      filter: sepia(0.85) contrast(1.15) brightness(0.92);
+    }
+    .leaflet-container {
+      font-family: inherit;
+      background: #111827;
+    }
+    .hud-hidden #hud-controls,
+    .hud-hidden #mini-map-wrapper,
+    .hud-hidden #intel-banner {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="text-base-content select-none">
+
+  <!-- Fullscreen 360 Street View Container -->
+  <div id="mly-viewer"></div>
+
+  <!-- Top HUD Navbar -->
+  <header id="hud-top" class="fixed safe-top left-2 right-2 sm:left-3 sm:right-3 z-20 hidden">
+    <div class="navbar bg-base-100/85 backdrop-blur-md rounded-2xl shadow-xl border border-base-300/60 px-2.5 sm:px-4 min-h-12 gap-1.5">
+      <div class="navbar-start gap-1.5 min-w-0">
+        <span class="text-sm sm:text-lg font-black tracking-tight shrink-0">
+          STREET<span class="text-info">SEEK</span>
+        </span>
+        <span id="hud-role-badge" class="badge badge-info badge-xs sm:badge-sm font-semibold truncate">SOLO</span>
+        <span id="hud-phase-badge" class="badge badge-outline badge-xs sm:badge-sm hidden md:inline-flex">HUNTING</span>
+      </div>
+
+      <div class="navbar-center gap-1.5 sm:gap-3">
+        <div class="flex items-center gap-1.5 bg-base-200/90 px-2.5 py-1 rounded-xl border border-base-300">
+          <span class="text-[10px] uppercase opacity-70 hidden sm:inline">Time</span>
+          <span id="hud-timer" class="font-mono text-sm sm:text-lg font-bold text-warning">04:30</span>
+        </div>
+        <div id="hud-distance-box" class="hidden sm:flex items-center gap-1.5 bg-base-200/90 px-2.5 py-1 rounded-xl border border-base-300">
+          <span class="text-[10px] uppercase opacity-70">Ping</span>
+          <span id="hud-distance" class="font-mono text-xs sm:text-sm font-bold text-accent">—</span>
+        </div>
+      </div>
+
+      <div class="navbar-end gap-1">
+        <button id="btn-copy-room" onclick="copyRoomCode()" class="btn btn-xs btn-ghost border border-base-300 hidden px-2" title="Copy Room Code">
+          <span id="hud-room-code" class="font-mono text-info font-bold">------</span>
+        </button>
+        <button onclick="toggleHudVisibility()" id="btn-hide-hud" class="btn btn-xs btn-ghost px-2" title="Toggle HUD">
+          Eye
+        </button>
+        <button onclick="resetToLobby()" class="btn btn-xs btn-ghost text-error px-2">Exit</button>
+      </div>
+    </div>
+
+    <!-- Live Intel / Clue Toast Banner -->
+    <div id="intel-banner" class="mt-1.5 mx-auto max-w-xl transition-opacity">
+      <div class="alert bg-base-100/90 backdrop-blur-md border border-info/40 shadow-lg py-1.5 px-3 text-xs sm:text-sm">
+        <span class="badge badge-info badge-xs shrink-0">INTEL</span>
+        <span id="intel-text" class="font-medium leading-snug">Explore the streets, read signs, and locate the hideout.</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Bottom-Left Tactical Controls -->
+  <div id="hud-controls" class="fixed safe-bottom left-2 sm:left-4 z-20 hidden flex-col gap-2 max-w-[calc(100vw-12.5rem)] sm:max-w-sm transition-opacity">
+    <!-- Hider Controls -->
+    <div id="controls-hider" class="hidden flex-wrap gap-1.5">
+      <button id="btn-lock-hideout" onclick="lockHideout()" class="btn btn-success btn-sm sm:btn-md min-h-11 shadow-lg">
+        Lock Hideout
+      </button>
+      <button id="btn-decoy-ping" onclick="sendDecoyPing()" class="btn btn-warning btn-outline btn-sm bg-base-100/85 backdrop-blur min-h-11 shadow-lg" disabled>
+        Decoy (1)
+      </button>
+    </div>
+
+    <!-- Seeker Controls -->
+    <div id="controls-seeker" class="hidden flex-wrap gap-1.5">
+      <button onclick="useRadarPing()" class="btn btn-info btn-xs sm:btn-sm min-h-10 shadow-lg">
+        Radar <span class="badge badge-neutral badge-xs">-25s</span>
+      </button>
+      <button onclick="useBearingCone()" class="btn btn-secondary btn-xs sm:btn-sm min-h-10 shadow-lg">
+        Cone <span class="badge badge-neutral badge-xs">-40s</span>
+      </button>
+      <button id="btn-pin-guess" onclick="confirmPinGuess()" class="btn btn-accent btn-xs sm:btn-sm min-h-10 shadow-lg" disabled>
+        Guess Pin
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Expandable 2D Minimap -->
+  <div id="mini-map-wrapper" class="fixed safe-bottom right-2 sm:right-4 z-20 hidden card bg-base-100/90 backdrop-blur shadow-2xl border border-base-300 overflow-hidden transition-opacity">
+    <div class="flex items-center justify-between gap-1 px-2 py-1 bg-base-200/90 border-b border-base-300 text-[11px]">
+      <button onclick="toggleSepia()" id="btn-sepia" class="btn btn-ghost btn-xs h-6 min-h-0 px-1.5 text-warning">
+        Vintage
+      </button>
+      <div class="flex items-center gap-1">
+        <button onclick="toggleMapExpand()" id="btn-expand-map" class="btn btn-ghost btn-xs h-6 min-h-0 px-1.5">
+          Expand
+        </button>
+        <button onclick="toggleMapCollapse()" id="btn-collapse-map" class="btn btn-ghost btn-xs h-6 min-h-0 px-1.5">
+          Hide
+        </button>
+      </div>
+    </div>
+    <div id="mini-map" class="w-full flex-1"></div>
+  </div>
+
+  <!-- Reopen Map Pill when Hidden on Mobile -->
+  <button id="btn-reopen-map" onclick="toggleMapCollapse()" class="fixed safe-bottom right-2 z-20 hidden btn btn-sm btn-neutral border border-base-300 shadow-xl min-h-11">
+    Map
+  </button>
+
+  <!-- LOBBY MODAL -->
+  <dialog id="lobby-modal" class="modal modal-open bg-base-300/80 backdrop-blur-sm">
+    <div class="modal-box max-w-3xl w-[96vw] max-h-[92dvh] overflow-y-auto bg-base-100 border border-base-300 shadow-2xl p-4 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-base-300">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight">
+            STREET<span class="text-info">SEEK</span>
+          </h1>
+          <p class="text-xs opacity-70">Read real street signs. Outsmart your friends. 1–3 players.</p>
+        </div>
+        <div class="badge badge-outline badge-info badge-sm">Free Mapillary 360°</div>
+      </div>
+
+      <!-- Mapillary Token Input -->
+      <div class="mt-3 bg-base-200/70 p-3 rounded-xl border border-base-300">
+        <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
+          <label class="text-xs font-bold uppercase tracking-wider opacity-80">
+            Free Mapillary Client Token
+          </label>
+          <a href="https://www.mapillary.com/dashboard/developers" target="_blank" rel="noopener" class="link link-info text-xs">
+            Get token (no card) &rarr;
+          </a>
+        </div>
+        <input id="input-token" type="password" placeholder="Paste MLY|... token (saved locally)"
+               class="input input-bordered input-sm min-h-10 w-full font-mono text-xs" />
+      </div>
+
+      <!-- Mode Tabs -->
+      <div role="tablist" class="tabs tabs-boxed mt-3 bg-base-200">
+        <button role="tab" id="tab-solo" onclick="switchTab('solo')" class="tab tab-active font-semibold text-xs sm:text-sm">Solo (1P)</button>
+        <button role="tab" id="tab-host" onclick="switchTab('host')" class="tab font-semibold text-xs sm:text-sm">Host (2–3P)</button>
+        <button role="tab" id="tab-join" onclick="switchTab('join')" class="tab font-semibold text-xs sm:text-sm">Join</button>
+      </div>
+
+      <!-- Host / Solo Zone Picker -->
+      <div id="panel-zone-picker" class="mt-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold opacity-80">
+            Tap the map to set the ~2.5 km play zone:
+          </span>
+          <button onclick="pickRandomCity()" class="btn btn-xs btn-outline btn-info min-h-9">
+            Random City
+          </button>
+        </div>
+        <div id="lobby-map" class="w-full h-44 sm:h-56 rounded-xl border border-base-300 overflow-hidden"></div>
+        <div class="flex flex-wrap items-center justify-between gap-1 mt-1.5 text-xs opacity-75">
+          <span id="zone-coords-label">Paris, France (48.8566, 2.3522)</span>
+          <span id="zone-status-label" class="text-info font-medium">Ready</span>
+        </div>
+      </div>
+
+      <!-- Host Options -->
+      <div id="panel-host-options" class="mt-3 hidden bg-base-200/70 p-3 rounded-xl border border-base-300">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-xs uppercase opacity-70">Room Code</div>
+            <div class="flex items-center gap-2">
+              <span id="lobby-room-code" class="font-mono text-xl font-black text-info">------</span>
+              <button onclick="copyLobbyCode()" class="btn btn-xs btn-ghost border border-base-300">Copy</button>
+            </div>
+          </div>
+          <div class="form-control">
+            <label class="label py-0"><span class="label-text text-xs">Your Role</span></label>
+            <select id="select-host-role" class="select select-bordered select-sm min-h-10">
+              <option value="hider">Hider</option>
+              <option value="seeker">Seeker</option>
+            </select>
+          </div>
+          <div>
+            <div class="text-xs uppercase opacity-70">Players</div>
+            <div id="lobby-player-count" class="font-bold text-sm text-success">1 / 3</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Join Options -->
+      <div id="panel-join-options" class="mt-3 hidden bg-base-200/70 p-3 rounded-xl border border-base-300">
+        <label class="label pt-0"><span class="label-text text-xs font-bold uppercase">Room Code</span></label>
+        <div class="flex gap-2">
+          <input id="input-join-code" type="text" maxlength="8" placeholder="e.g. X7K9P2"
+                 class="input input-bordered min-h-11 font-mono uppercase tracking-widest w-full" />
+          <button id="btn-connect-room" onclick="joinPeerRoom()" class="btn btn-info min-h-11">Connect</button>
+        </div>
+        <p id="join-status-text" class="text-xs mt-2 opacity-75">Waiting for host room code...</p>
+      </div>
+
+      <!-- Error Alert -->
+      <div id="lobby-alert" class="alert alert-error mt-3 py-2 text-xs hidden">
+        <span id="lobby-alert-text">Error</span>
+      </div>
+
+      <!-- Start Action -->
+      <div class="modal-action mt-4">
+        <button id="btn-start-game" onclick="startMatch()" class="btn btn-info w-full font-bold min-h-12">
+          Launch Solo Hunt
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- END OF ROUND MODAL -->
+  <dialog id="result-modal" class="modal bg-base-300/80 backdrop-blur-sm">
+    <div class="modal-box bg-base-100 border border-base-300 text-center w-[92vw] max-w-md">
+      <h2 id="result-title" class="text-2xl font-black text-info">Target Located!</h2>
+      <p id="result-subtitle" class="text-sm opacity-80 mt-1">Final distance from the hideout:</p>
+      <div class="my-4 bg-base-200 rounded-2xl p-4 border border-base-300">
+        <div id="result-distance" class="text-3xl font-mono font-black text-accent">42 m</div>
+        <div id="result-details" class="text-xs opacity-70 mt-1">Time remaining: 01:48</div>
+      </div>
+      <div class="modal-action justify-center gap-2">
+        <button onclick="closeResultModal()" class="btn btn-outline min-h-11">Inspect Map</button>
+        <button onclick="resetToLobby()" class="btn btn-info min-h-11">Play Again</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const CITY_PRESETS = [
+      { name: "Paris, France", lat: 48.8566, lng: 2.3522 },
+      { name: "Vienna, Austria", lat: 48.2082, lng: 16.3738 },
+      { name: "Berlin, Germany", lat: 52.5200, lng: 13.4050 },
+      { name: "Tokyo, Japan", lat: 35.6762, lng: 139.6503 },
+      { name: "Yerevan, Armenia", lat: 40.1792, lng: 44.4991 },
+      { name: "Rome, Italy", lat: 41.9028, lng: 12.4964 },
+      { name: "Buenos Aires, Argentina", lat: -34.6037, lng: -58.3816 },
+      { name: "Toronto, Canada", lat: 43.6532, lng: -79.3832 },
+      { name: "Seoul, South Korea", lat: 37.5665, lng: 126.9780 },
+      { name: "Prague, Czechia", lat: 50.0755, lng: 14.4378 }
+    ];
+
+    const state = {
+      token: localStorage.getItem("streetseek_mly_token") || "",
+      mode: "solo",
+      role: "seeker",
+      phase: "lobby",
+      zoneCenter: { lat: 48.8566, lng: 2.3522, name: "Paris, France" },
+      zoneRadiusDeg: 0.014,
+      panoPool: [],
+      viewer: null,
+      miniMap: null,
+      lobbyMap: null,
+      lobbyCircle: null,
+      playerMarker: null,
+      guessMarker: null,
+      hideoutMarker: null,
+      clueLayers: [],
+      currentPos: null,
+      guessPos: null,
+      hideoutPos: null,
+      timeLeft: 270,
+      timerInterval: null,
+      lastPingDist: null,
+      decoyUsed: false,
+      sepiaMode: false,
+      mapExpanded: false,
+      mapHidden: false,
+      hudHidden: false,
+      peer: null,
+      roomCode: "",
+      connections: [],
+      hostConn: null
+    };
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const tokenInput = document.getElementById("input-token");
+      if (state.token) tokenInput.value = state.token;
+      tokenInput.addEventListener("input", (e) => {
+        state.token = e.target.value.trim();
+        localStorage.setItem("streetseek_mly_token", state.token);
+      });
+      initLobbyMap();
+    });
+
+    function initLobbyMap() {
+      state.lobbyMap = L.map("lobby-map", { zoomControl: true, tap: true }).setView([state.zoneCenter.lat, state.zoneCenter.lng], 13);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OSM" }).addTo(state.lobbyMap);
+      state.lobbyCircle = L.circle([state.zoneCenter.lat, state.zoneCenter.lng], {
+        radius: 1300, color: "#38bdf8", fillColor: "#38bdf8", fillOpacity: 0.18
+      }).addTo(state.lobbyMap);
+      state.lobbyMap.on("click", (e) => setZoneCenter(e.latlng.lat, e.latlng.lng, "Custom Pin"));
+    }
+
+    function setZoneCenter(lat, lng, label) {
+      state.zoneCenter = { lat, lng, name: label };
+      state.lobbyCircle.setLatLng([lat, lng]);
+      state.lobbyMap.panTo([lat, lng]);
+      document.getElementById("zone-coords-label").textContent = `${label} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      document.getElementById("zone-status-label").textContent = "Ready";
+    }
+
+    function pickRandomCity() {
+      const city = CITY_PRESETS[Math.floor(Math.random() * CITY_PRESETS.length)];
+      state.lobbyMap.setView([city.lat, city.lng], 13);
+      setZoneCenter(city.lat, city.lng, city.name);
+    }
+
+    function switchTab(mode) {
+      state.mode = mode;
+      ["solo", "host", "join"].forEach((t) => document.getElementById(`tab-${t}`).classList.toggle("tab-active", t === mode));
+      document.getElementById("panel-zone-picker").classList.toggle("hidden", mode === "join");
+      document.getElementById("panel-host-options").classList.toggle("hidden", mode !== "host");
+      document.getElementById("panel-join-options").classList.toggle("hidden", mode !== "join");
+
+      const startBtn = document.getElementById("btn-start-game");
+      if (mode === "solo") {
+        startBtn.textContent = "Launch Solo Hunt";
+        startBtn.disabled = false;
+      } else if (mode === "host") {
+        startBtn.textContent = "Start Multiplayer Match";
+        startBtn.disabled = false;
+        initHostPeer();
+      } else {
+        startBtn.textContent = "Waiting for Host...";
+        startBtn.disabled = true;
+      }
+      setTimeout(() => state.lobbyMap && state.lobbyMap.invalidateSize(), 120);
+    }
+
+    // PeerJS
+    function generateCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    }
+
+    function initHostPeer() {
+      if (state.peer && !state.peer.destroyed) return;
+      state.roomCode = generateCode();
+      document.getElementById("lobby-room-code").textContent = state.roomCode;
+      state.peer = new Peer(`STREETSEEK-${state.roomCode}`, {
+        config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:global.stun.twilio.com:3478" }] }
+      });
+      state.peer.on("connection", (conn) => {
+        if (state.connections.length >= 2) return conn.close();
+        state.connections.push(conn);
+        updateLobbyPlayerCount();
+        conn.on("data", (msg) => handleNetworkMessage(msg, conn));
+        conn.on("close", () => {
+          state.connections = state.connections.filter((c) => c !== conn);
+          updateLobbyPlayerCount();
+        });
+      });
+    }
+
+    function updateLobbyPlayerCount() {
+      document.getElementById("lobby-player-count").textContent = `${1 + state.connections.length} / 3`;
+    }
+
+    function joinPeerRoom() {
+      const code = document.getElementById("input-join-code").value.trim().toUpperCase();
+      if (!code) return showLobbyError("Enter a valid room code.");
+      document.getElementById("join-status-text").textContent = "Connecting...";
+      state.peer = new Peer({
+        config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:global.stun.twilio.com:3478" }] }
+      });
+      state.peer.on("open", () => {
+        const conn = state.peer.connect(`STREETSEEK-${code}`, { reliable: true });
+        state.hostConn = conn;
+        state.roomCode = code;
+        conn.on("open", () => {
+          document.getElementById("join-status-text").textContent = "Connected! Waiting for host...";
+        });
+        conn.on("data", (msg) => handleNetworkMessage(msg, conn));
+      });
+      state.peer.on("error", (err) => showLobbyError(`Peer error: ${err.type}`));
+    }
+
+    function broadcast(msg) { state.connections.forEach((c) => c.open && c.send(msg)); }
+    function sendToHost(msg) { if (state.hostConn && state.hostConn.open) state.hostConn.send(msg); }
+
+    function handleNetworkMessage(msg, senderConn) {
+      if (msg.type === "START_MATCH") {
+        state.token = state.token || msg.token;
+        state.role = msg.assignedRole;
+        state.zoneCenter = msg.zoneCenter;
+        state.panoPool = msg.panoPool;
+        launchGameUI(msg.spawnPano, msg.initialPhase);
+      } else if (msg.type === "LOCK_HIDEOUT") {
+        state.hideoutPos = msg.pos;
+        beginSeekPhase();
+        broadcast({ type: "BEGIN_SEEK" });
+      } else if (msg.type === "BEGIN_SEEK") {
+        beginSeekPhase();
+      } else if (msg.type === "REQUEST_RADAR" && state.hideoutPos) {
+        senderConn.send({ type: "RADAR_REPLY", dist: Math.round(haversineMeters(msg.seekerPos, state.hideoutPos)), seekerPos: msg.seekerPos });
+      } else if (msg.type === "RADAR_REPLY") {
+        applyRadarResult(msg.dist, msg.seekerPos);
+      } else if (msg.type === "REQUEST_CONE" && state.hideoutPos) {
+        senderConn.send({ type: "CONE_REPLY", bearing: computeBearing(msg.seekerPos, state.hideoutPos), seekerPos: msg.seekerPos });
+      } else if (msg.type === "CONE_REPLY") {
+        applyConeResult(msg.bearing, msg.seekerPos);
+      } else if (msg.type === "DECOY_PING" && state.role === "seeker") {
+        showIntel("DECOY PING: Suspicious signal on your map.");
+        drawRadarRing(msg.pos, 320, "#f59e0b");
+      } else if (msg.type === "SUBMIT_GUESS" && state.hideoutPos) {
+        const payload = { type: "GAME_OVER", dist: Math.round(haversineMeters(msg.guessPos, state.hideoutPos)), hideoutPos: state.hideoutPos, guessPos: msg.guessPos };
+        broadcast(payload);
+        endGame(payload);
+      } else if (msg.type === "GAME_OVER") {
+        endGame(msg);
+      }
+    }
+
+    // Mapillary
+    async function fetchPanoramasInZone(lat, lng, radiusDeg, token) {
+      const bbox = `${(lng - radiusDeg).toFixed(5)},${(lat - radiusDeg).toFixed(5)},${(lng + radiusDeg).toFixed(5)},${(lat + radiusDeg).toFixed(5)}`;
+      const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(token)}&fields=id,geometry,is_pano&bbox=${bbox}&is_pano=true&limit=150`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Mapillary error (${res.status}). Verify your token.`);
+      const data = await res.json();
+      return (data.data || []).map((item) => ({ id: item.id, lng: item.geometry.coordinates[0], lat: item.geometry.coordinates[1] }));
+    }
+
+    async function startMatch() {
+      hideLobbyError();
+      if (!state.token || !state.token.startsWith("MLY|")) return showLobbyError("Paste a Mapillary Client Token starting with MLY|");
+      const btn = document.getElementById("btn-start-game");
+      btn.disabled = true;
+      btn.textContent = "Scanning 360° coverage...";
+      try {
+        const panos = await fetchPanoramasInZone(state.zoneCenter.lat, state.zoneCenter.lng, state.zoneRadiusDeg, state.token);
+        if (panos.length < 15) {
+          btn.disabled = false;
+          btn.textContent = state.mode === "solo" ? "Launch Solo Hunt" : "Start Multiplayer Match";
+          return showLobbyError(`Only ${panos.length} 360° panoramas here. Tap a denser street or Random City.`);
+        }
+        state.panoPool = panos;
+        if (state.mode === "solo") {
+          state.role = "seeker";
+          const target = panos[Math.floor(Math.random() * panos.length)];
+          const far = panos.filter((p) => haversineMeters(p, target) > 350);
+          const spawn = (far.length ? far : panos)[Math.floor(Math.random() * (far.length || panos.length))];
+          state.hideoutPos = target;
+          launchGameUI(spawn, "seeking");
+        } else if (state.mode === "host") {
+          const hostRole = document.getElementById("select-host-role").value;
+          state.role = hostRole;
+          const spawn = panos[Math.floor(Math.random() * panos.length)];
+          state.connections.forEach((conn, idx) => {
+            const clientRole = hostRole === "hider" ? (idx === 0 ? "seeker" : "hider") : "hider";
+            conn.send({
+              type: "START_MATCH",
+              token: state.token,
+              assignedRole: clientRole,
+              zoneCenter: state.zoneCenter,
+              panoPool: panos,
+              spawnPano: panos[Math.floor(Math.random() * panos.length)],
+              initialPhase: "hiding"
+            });
+          });
+          launchGameUI(spawn, "hiding");
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = state.mode === "solo" ? "Launch Solo Hunt" : "Start Multiplayer Match";
+        showLobbyError(err.message);
+      }
+    }
+
+    function launchGameUI(spawnPano, initialPhase) {
+      document.getElementById("lobby-modal").classList.remove("modal-open");
+      document.getElementById("hud-top").classList.remove("hidden");
+      document.getElementById("hud-controls").classList.remove("hidden");
+      document.getElementById("hud-controls").classList.add("flex");
+      document.getElementById("mini-map-wrapper").classList.remove("hidden");
+
+      state.currentPos = spawnPano;
+      state.guessPos = null;
+      state.decoyUsed = false;
+      state.lastPingDist = null;
+      document.getElementById("hud-distance").textContent = "—";
+
+      if (state.roomCode) {
+        document.getElementById("btn-copy-room").classList.remove("hidden");
+        document.getElementById("hud-room-code").textContent = state.roomCode;
+      }
+      const roleBadge = document.getElementById("hud-role-badge");
+      roleBadge.textContent = state.mode === "solo" ? "SOLO" : state.role.toUpperCase();
+      roleBadge.className = `badge badge-xs sm:badge-sm font-semibold ${state.role === "hider" ? "badge-success" : "badge-info"}`;
+
+      initMapillaryViewer(spawnPano.id);
+      initMiniMap(spawnPano);
+      initialPhase === "hiding" ? beginHidePhase() : beginSeekPhase();
+    }
+
+    function initMapillaryViewer(imageId) {
+      document.getElementById("mly-viewer").innerHTML = "";
+      state.viewer = new mapillary.Viewer({ accessToken: state.token, container: "mly-viewer", imageId });
+      state.viewer.on("image", (event) => {
+        const img = event.image;
+        if (!img || !img.lngLat) return;
+        state.currentPos = { id: img.id, lat: img.lngLat.lat, lng: img.lngLat.lng };
+        if (state.playerMarker) state.playerMarker.setLatLng([state.currentPos.lat, state.currentPos.lng]);
+        if (state.phase === "seeking" && state.role === "seeker" && state.hideoutPos) {
+          if (haversineMeters(state.currentPos, state.hideoutPos) <= 25) submitFinalGuess(state.currentPos);
+        }
+      });
+    }
+
+    function initMiniMap(spawnPano) {
+      if (state.miniMap) state.miniMap.remove();
+      state.clueLayers = [];
+      state.guessMarker = null;
+      state.hideoutMarker = null;
+
+      state.miniMap = L.map("mini-map", { zoomControl: false, tap: true }).setView([spawnPano.lat, spawnPano.lng], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OSM" }).addTo(state.miniMap);
+      L.circle([state.zoneCenter.lat, state.zoneCenter.lng], { radius: 1450, color: "#38bdf8", weight: 1.5, fillOpacity: 0.04, dashArray: "5,5" }).addTo(state.miniMap);
+      state.playerMarker = L.circleMarker([spawnPano.lat, spawnPano.lng], { radius: 7, color: "#fff", weight: 2, fillColor: "#38bdf8", fillOpacity: 1 }).addTo(state.miniMap);
+
+      state.miniMap.on("click", (e) => {
+        if (state.role !== "seeker" || state.phase !== "seeking") return;
+        state.guessPos = { lat: e.latlng.lat, lng: e.latlng.lng };
+        if (!state.guessMarker) state.guessMarker = L.marker([e.latlng.lat, e.latlng.lng]).addTo(state.miniMap);
+        else state.guessMarker.setLatLng([e.latlng.lat, e.latlng.lng]);
+        document.getElementById("btn-pin-guess").disabled = false;
+      });
+    }
+
+    function beginHidePhase() {
+      state.phase = "hiding";
+      document.getElementById("hud-phase-badge").textContent = "HIDING";
+      document.getElementById("controls-hider").classList.toggle("hidden", state.role !== "hider");
+      document.getElementById("controls-hider").classList.toggle("flex", state.role === "hider");
+      document.getElementById("controls-seeker").classList.add("hidden");
+      document.getElementById("btn-lock-hideout").disabled = false;
+      document.getElementById("btn-decoy-ping").disabled = true;
+      showIntel(state.role === "hider" ? "Pick a spot and tap Lock Hideout." : "Waiting for Hider to lock spot...");
+      startCountdown(45, () => state.phase === "hiding" && state.role === "hider" && lockHideout());
+    }
+
+    function lockHideout() {
+      if (state.role !== "hider" || state.phase !== "hiding") return;
+      state.hideoutPos = { ...state.currentPos };
+      document.getElementById("btn-lock-hideout").disabled = true;
+      document.getElementById("btn-decoy-ping").disabled = false;
+      if (state.mode === "host") broadcast({ type: "LOCK_HIDEOUT", pos: state.hideoutPos });
+      else sendToHost({ type: "LOCK_HIDEOUT", pos: state.hideoutPos });
+      beginSeekPhase();
+    }
+
+    function beginSeekPhase() {
+      state.phase = "seeking";
+      document.getElementById("hud-phase-badge").textContent = "SEEKING";
+      if (state.role === "seeker") {
+        document.getElementById("controls-seeker").classList.remove("hidden");
+        document.getElementById("controls-seeker").classList.add("flex");
+        document.getElementById("controls-hider").classList.add("hidden");
+        showIntel("Read street signs, use Radar/Cone hints, or tap the map to guess.");
+      } else {
+        document.getElementById("btn-decoy-ping").disabled = state.decoyUsed;
+        showIntel("Stay hidden! Fire your Decoy Ping once to mislead the Seeker.");
+      }
+      startCountdown(270, () => {
+        if (state.phase === "seeking") {
+          if (state.role === "seeker") submitFinalGuess(state.guessPos || state.currentPos);
+          else if (state.mode === "host" && state.hideoutPos) {
+            const payload = { type: "GAME_OVER", dist: 9999, hideoutPos: state.hideoutPos, guessPos: null };
+            broadcast(payload);
+            endGame(payload);
+          }
+        }
+      });
+    }
+
+    function useRadarPing() {
+      if (state.role !== "seeker" || state.phase !== "seeking") return;
+      penalizeTime(25);
+      if (state.mode === "solo") {
+        applyRadarResult(Math.round(haversineMeters(state.currentPos, state.hideoutPos)), state.currentPos);
+      } else if (state.mode === "host") {
+        applyRadarResult(Math.round(haversineMeters(state.currentPos, state.hideoutPos)), state.currentPos);
+      } else {
+        sendToHost({ type: "REQUEST_RADAR", seekerPos: state.currentPos });
+      }
+    }
+
+    function applyRadarResult(dist, seekerPos) {
+      const trend = state.lastPingDist === null ? "" : dist < state.lastPingDist ? " (WARMER)" : " (COLDER)";
+      state.lastPingDist = dist;
+      document.getElementById("hud-distance").textContent = `${dist} m`;
+      showIntel(`Radar: ${dist} m away${trend}.`);
+      drawRadarRing(seekerPos, dist, "#38bdf8");
+    }
+
+    function useBearingCone() {
+      if (state.role !== "seeker" || state.phase !== "seeking") return;
+      penalizeTime(40);
+      if (state.mode !== "join") {
+        applyConeResult(computeBearing(state.currentPos, state.hideoutPos), state.currentPos);
+      } else {
+        sendToHost({ type: "REQUEST_CONE", seekerPos: state.currentPos });
+      }
+    }
+
+    function applyConeResult(bearing, seekerPos) {
+      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      const label = dirs[Math.round(bearing / 45) % 8];
+      showIntel(`Compass Cone: Hideout is roughly ${label} of your position.`);
+      const rad = (bearing * Math.PI) / 180;
+      const endLat = seekerPos.lat + (1200 / 111320) * Math.cos(rad);
+      const endLng = seekerPos.lng + (1200 / (111320 * Math.cos((seekerPos.lat * Math.PI) / 180))) * Math.sin(rad);
+      const line = L.polyline([[seekerPos.lat, seekerPos.lng], [endLat, endLng]], { color: "#c084fc", weight: 3, dashArray: "6,6" }).addTo(state.miniMap);
+      state.clueLayers.push(line);
+    }
+
+    function sendDecoyPing() {
+      if (state.role !== "hider" || state.decoyUsed) return;
+      state.decoyUsed = true;
+      document.getElementById("btn-decoy-ping").disabled = true;
+      document.getElementById("btn-decoy-ping").textContent = "Decoy (0)";
+      const angle = Math.random() * Math.PI * 2;
+      const offset = 0.004;
+      const decoyPos = { lat: state.zoneCenter.lat + Math.sin(angle) * offset, lng: state.zoneCenter.lng + Math.cos(angle) * offset };
+      if (state.mode === "host") broadcast({ type: "DECOY_PING", pos: decoyPos });
+      else sendToHost({ type: "DECOY_PING", pos: decoyPos });
+      showIntel("Decoy Ping sent to the Seeker.");
+    }
+
+    function confirmPinGuess() {
+      if (!state.guessPos) return;
+      submitFinalGuess(state.guessPos);
+    }
+
+    function submitFinalGuess(guessPos) {
+      if (state.mode === "solo") {
+        endGame({ dist: Math.round(haversineMeters(guessPos, state.hideoutPos)), hideoutPos: state.hideoutPos, guessPos });
+      } else if (state.mode === "host") {
+        const payload = { type: "GAME_OVER", dist: Math.round(haversineMeters(guessPos, state.hideoutPos)), hideoutPos: state.hideoutPos, guessPos };
+        broadcast(payload);
+        endGame(payload);
+      } else {
+        sendToHost({ type: "SUBMIT_GUESS", guessPos });
+      }
+    }
+
+    function endGame(payload) {
+      state.phase = "ended";
+      clearInterval(state.timerInterval);
+      if (payload.hideoutPos && state.miniMap) {
+        state.hideoutMarker = L.circleMarker([payload.hideoutPos.lat, payload.hideoutPos.lng], {
+          radius: 9, color: "#fff", weight: 2, fillColor: "#22c55e", fillOpacity: 1
+        }).addTo(state.miniMap).bindTooltip("Hideout");
+        state.miniMap.setView([payload.hideoutPos.lat, payload.hideoutPos.lng], 15);
+      }
+      document.getElementById("result-title").textContent = payload.dist <= 100 ? "Direct Hit!" : payload.dist <= 400 ? "Close Call!" : "Round Complete";
+      document.getElementById("result-distance").textContent = `${payload.dist} m`;
+      document.getElementById("result-details").textContent = `Time remaining: ${formatTime(state.timeLeft)}`;
+      document.getElementById("result-modal").classList.add("modal-open");
+    }
+
+    function startCountdown(seconds, onExpire) {
+      clearInterval(state.timerInterval);
+      state.timeLeft = seconds;
+      updateTimerLabel();
+      state.timerInterval = setInterval(() => {
+        state.timeLeft = Math.max(0, state.timeLeft - 1);
+        updateTimerLabel();
+        if (state.timeLeft === 0) {
+          clearInterval(state.timerInterval);
+          onExpire && onExpire();
+        }
+      }, 1000);
+    }
+
+    function penalizeTime(sec) {
+      state.timeLeft = Math.max(5, state.timeLeft - sec);
+      updateTimerLabel();
+    }
+
+    function updateTimerLabel() {
+      document.getElementById("hud-timer").textContent = formatTime(state.timeLeft);
+    }
+
+    function formatTime(sec) {
+      return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+    }
+
+    function drawRadarRing(center, radius, color) {
+      const circle = L.circle([center.lat, center.lng], { radius: Math.max(40, Math.min(radius, 1800)), color, weight: 2, fillOpacity: 0.08, dashArray: "4,4" }).addTo(state.miniMap);
+      state.clueLayers.push(circle);
+    }
+
+    function haversineMeters(a, b) {
+      const R = 6371000;
+      const dLat = ((b.lat - a.lat) * Math.PI) / 180;
+      const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(h));
+    }
+
+    function computeBearing(a, b) {
+      const lat1 = (a.lat * Math.PI) / 180, lat2 = (b.lat * Math.PI) / 180, dLng = ((b.lng - a.lng) * Math.PI) / 180;
+      const y = Math.sin(dLng) * Math.cos(lat2);
+      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+      return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    }
+
+    function toggleSepia() {
+      state.sepiaMode = !state.sepiaMode;
+      document.getElementById("mini-map").classList.toggle("sepia-tiles", state.sepiaMode);
+    }
+
+    function toggleMapExpand() {
+      state.mapExpanded = !state.mapExpanded;
+      document.getElementById("mini-map-wrapper").classList.toggle("expanded", state.mapExpanded);
+      document.getElementById("btn-expand-map").textContent = state.mapExpanded ? "Shrink" : "Expand";
+      setTimeout(() => state.miniMap && state.miniMap.invalidateSize(), 240);
+    }
+
+    function toggleMapCollapse() {
+      state.mapHidden = !state.mapHidden;
+      document.getElementById("mini-map-wrapper").classList.toggle("hidden", state.mapHidden);
+      document.getElementById("btn-reopen-map").classList.toggle("hidden", !state.mapHidden);
+      if (!state.mapHidden) setTimeout(() => state.miniMap && state.miniMap.invalidateSize(), 120);
+    }
+
+    function toggleHudVisibility() {
+      state.hudHidden = !state.hudHidden;
+      document.body.classList.toggle("hud-hidden", state.hudHidden);
+      document.getElementById("btn-hide-hud").textContent = state.hudHidden ? "Show" : "Eye";
+    }
+
+    function showIntel(msg) { document.getElementById("intel-text").textContent = msg; }
+    function showLobbyError(msg) { document.getElementById("lobby-alert-text").textContent = msg; document.getElementById("lobby-alert").classList.remove("hidden"); }
+    function hideLobbyError() { document.getElementById("lobby-alert").classList.add("hidden"); }
+    function closeResultModal() { document.getElementById("result-modal").classList.remove("modal-open"); }
+    function copyRoomCode() { navigator.clipboard?.writeText(state.roomCode); showIntel(`Copied room code ${state.roomCode}`); }
+    function copyLobbyCode() { navigator.clipboard?.writeText(state.roomCode); }
+    function resetToLobby() { clearInterval(state.timerInterval); location.reload(); }
+  </script>
+</body>
+</html>
